@@ -72,3 +72,34 @@ export function applyMethod(
 
   return { xSmooth, ySmooth, yFitted, params };
 }
+
+/** Evaluates the chosen method directly at arbitrary maturities (no grid). */
+export function interpolateAt(
+  method: InterpolationMethod,
+  xData: number[],
+  yData: number[],
+  xTarget: number[],
+  smoothingFactor?: number
+): number[] {
+  switch (method) {
+    case "flat-forward":
+      return flatForward(xData, yData, xTarget);
+    case "linear":
+      return linearInterpolation(xData, yData, xTarget);
+    case "cubic-spline":
+      return cubicSpline(xData, yData, xTarget);
+    case "pchip":
+      return pchipInterpolation(xData, yData, xTarget);
+    case "akima":
+      return akimaInterpolation(xData, yData, xTarget);
+    case "smoothing-spline":
+      return smoothingSpline(xData, yData, xTarget, smoothingFactor);
+    case "nelson-siegel":
+      return nelsonSiegel(fitNelsonSiegel(xData, yData).params, xTarget);
+    case "nelson-siegel-svensson":
+      return nelsonSiegelSvensson(
+        fitNelsonSiegelSvensson(xData, yData).params,
+        xTarget
+      );
+  }
+}

@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { InterpolationMethod } from "@/lib/types";
-import { applyMethod } from "@/lib/interpolation";
+import { interpolateAt as evaluateMethod } from "@/lib/interpolation";
 
 interface RateQueryProps {
   method: InterpolationMethod;
   xData: number[];
   yData: number[];
   smoothingFactor?: number;
+  /** Curve reference date (YYYY-MM-DD); business days are counted from it. */
+  referenceDate: string;
 }
 
 export default function RateQuery({
@@ -16,6 +18,7 @@ export default function RateQuery({
   xData,
   yData,
   smoothingFactor,
+  referenceDate,
 }: RateQueryProps) {
   const [queryDate, setQueryDate] = useState("");
   const [queryBdays, setQueryBdays] = useState<number | "">("");
@@ -25,26 +28,10 @@ export default function RateQuery({
   const interpolateAt = (bdays: number): number | null => {
     if (xData.length < 2 || bdays <= 0) return null;
     try {
-      const result = applyMethod(method, xData, yData, smoothingFactor);
-      // Find the closest smooth point or interpolate directly
-      const target = [bdays];
-      const yAtTarget = applyMethod(method, xData, yData, smoothingFactor);
-      // Use the interpolation at the single target point by leveraging yFitted logic
-      // We need to interpolate at a specific point — call applyMethod with xData
-      // and then use the smooth curve to find the value
-      const { xSmooth, ySmooth } = yAtTarget;
-
-      // Find bracketing points in xSmooth
-      if (bdays <= xSmooth[0]) return ySmooth[0];
-      if (bdays >= xSmooth[xSmooth.length - 1]) return ySmooth[xSmooth.length - 1];
-
-      for (let i = 0; i < xSmooth.length - 1; i++) {
-        if (xSmooth[i] <= bdays && xSmooth[i + 1] >= bdays) {
-          const t = (bdays - xSmooth[i]) / (xSmooth[i + 1] - xSmooth[i]);
-          return ySmooth[i] + t * (ySmooth[i + 1] - ySmooth[i]);
-        }
-      }
-      return null;
+      // No extrapolation: clamp to the observed vertex range
+      const x = Math.min(Math.max(bdays, Math.min(...xData)), Math.max(...xData));
+      const [rate] = evaluateMethod(method, xData, yData, [x], smoothingFactor);
+      return Number.isFinite(rate) ? rate : null;
     } catch {
       return null;
     }
@@ -53,9 +40,8 @@ export default function RateQuery({
   const handleDateQuery = async () => {
     if (!queryDate) return;
     try {
-      const today = new Date().toISOString().split("T")[0];
       const res = await fetch(
-        `/api/bdays?start=${today}&end=${queryDate}`
+        `/api/bdays?start=${referenceDate}&end=${queryDate}`
       );
       if (!res.ok) {
         setResultDateRate(null);

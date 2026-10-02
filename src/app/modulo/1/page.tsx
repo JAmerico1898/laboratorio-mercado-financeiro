@@ -442,6 +442,7 @@ export default function Module1Page() {
               xData={xData}
               yData={yData}
               smoothingFactor={smoothingFactor}
+              referenceDate={actualDate!}
             />
             <QualityMetricsPanel metrics={metrics!} />
             {result.params && (
