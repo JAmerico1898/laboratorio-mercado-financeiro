@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como funciona o BaaS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;1,600&family=Karla:wght@400;500;700&family=Roboto+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f9f8f5; --bg-card:#ffffff;
+  --text:#1f2328; --text-dim:#545b64;
+  --acento:#6d28d9;      /* identidade: roxo (tomadora, a empresa não financeira) */
+  --prest:#1d4ed8;       /* azul: prestadora, a instituição autorizada */
+  --ok:#166534; --mau:#b91c1c; --atencao:#9a4507;
+  --grade:#e6e1d8; --neutro:#6b7280;
+  --acento-bg:#f1ebfc; --ok-bg:#e8f5ec; --mau-bg:#fdecec;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Karla',system-ui,sans-serif;line-height:1.55}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 40px}
+.tag{display:inline-block;font-family:'Roboto Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acento);background:var(--acento-bg);padding:4px 10px;border-radius:999px}
+h1{font-family:'Lora',serif;font-weight:600;font-size:clamp(30px,5vw,46px);line-height:1.1;margin:12px 0 8px}
+h1 em{color:var(--acento);font-style:italic}
+.lead{color:var(--text-dim);max-width:740px;margin:0 0 22px;font-size:17px}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+nav button{font:500 15px 'Karla',sans-serif;border:1.5px solid var(--acento);background:#fff;color:var(--acento);padding:8px 18px;border-radius:999px;cursor:pointer}
+nav button.on{background:var(--acento);color:#fff}
+.aba{display:none;animation:entra .45s ease}
+.aba.on{display:block}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{background:var(--bg-card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.04);padding:20px;margin-bottom:16px}
+canvas{display:block;width:100%}
+.ctrl-anim{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.btn{font:500 14px 'Karla',sans-serif;border:1.5px solid var(--acento);background:#fff;color:var(--acento);padding:7px 14px;border-radius:8px;cursor:pointer}
+.btn.cheio{background:var(--acento);color:#fff}
+.pilulas{display:flex;gap:6px;flex-wrap:wrap}
+.passo{font:500 13px 'Karla',sans-serif;border:1px solid var(--grade);background:#fff;color:var(--text-dim);padding:6px 12px;border-radius:999px;cursor:pointer}
+.passo.on{background:var(--acento);border-color:var(--acento);color:#fff}
+.legenda{margin-top:12px;font-size:16px;min-height:52px}
+.legenda b{color:var(--acento)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.stat{background:var(--bg);border-radius:10px;padding:10px 12px}
+.stat .n{font-family:'Roboto Mono',monospace;font-size:21px;font-weight:600}
+.stat .r{font-size:13px;color:var(--text-dim)}
+.nota{color:var(--text-dim);font-size:13px;font-family:'Roboto Mono',monospace;margin-top:10px}
+footer{margin-top:26px;color:var(--text-dim);font-size:13px;text-align:center;font-family:'Roboto Mono',monospace}
+@media (max-width:640px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stat .n{font-size:17px}
+  .card{padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">Banking as a Service · BaaS</span>
+  <h1>Como funciona o <em>BaaS</em></h1>
+  <p class="lead">Uma empresa não financeira (a <b>tomadora</b>) passa a oferecer conta, cartão e crédito com a própria marca, usando a licença e a estrutura de uma instituição autorizada pelo Banco Central (a <b>prestadora</b>).</p>
+
+  <nav>
+    <button class="on" data-aba="conta">① Conta e cartão</button>
+    <button data-aba="cred">② Crédito</button>
+    <button data-aba="rec">③ Quem fica com a receita</button>
+    <button data-aba="ad">④ Antes × depois</button>
+  </nav>
+
+  <section class="aba on" id="aba-conta">
+    <div class="card">
+      <canvas id="cvConta"></canvas>
+      <div class="ctrl-anim" id="ctl-conta"></div>
+      <div class="legenda" id="leg-conta"></div>
+    </div>
+  </section>
+
+  <section class="aba" id="aba-cred">
+    <div class="card">
+      <canvas id="cvCred"></canvas>
+      <div class="ctrl-anim" id="ctl-cred"></div>
+      <div class="legenda" id="leg-cred"></div>
+    </div>
+  </section>
+
+  <section class="aba" id="aba-rec">
+    <div class="card">
+      <canvas id="cvRec"></canvas>
+      <div class="stats">
+        <div class="stat"><div class="n" id="rC1" style="color:var(--acento)"></div><div class="r">conta e cartão: fica com a tomadora</div></div>
+        <div class="stat"><div class="n" id="rC2" style="color:var(--prest)"></div><div class="r">conta e cartão: fica com a prestadora</div></div>
+        <div class="stat"><div class="n" id="rK1" style="color:var(--acento)"></div><div class="r">crédito: fica com a tomadora</div></div>
+        <div class="stat"><div class="n" id="rK2" style="color:var(--prest)"></div><div class="r">crédito: fica com a prestadora</div></div>
+      </div>
+      <div class="ctrl-anim" id="ctl-rec"></div>
+      <div class="nota">Divisão fictícia de cada R$ 100 de receita, antes dos custos próprios da tomadora (app, marketing, atendimento)</div>
+    </div>
+  </section>
+
+  <section class="aba" id="aba-ad">
+    <div class="card">
+      <canvas id="cvAd"></canvas>
+      <div class="stats">
+        <div class="stat"><div class="n" id="aA"></div><div class="r">margem por cliente/ano, antes</div></div>
+        <div class="stat"><div class="n" id="aD" style="color:var(--acento)"></div><div class="r">margem por cliente/ano, depois</div></div>
+        <div class="stat"><div class="n" id="aF" style="color:var(--prest)"></div><div class="r">vem dos serviços financeiros</div></div>
+        <div class="stat"><div class="n" id="aG" style="color:var(--ok)"></div><div class="r">ganho de margem</div></div>
+      </div>
+      <div class="ctrl-anim" id="ctl-ad"></div>
+      <div class="nota">Loja Exemplo, valores fictícios por cliente que usa os produtos · conta e cartão: R$ 10/mês de receita, 45% para a loja · crédito: R$ 240/ano de juros, 25% para a loja</div>
+    </div>
+  </section>
+
+  <footer>Prof. José Américo</footer>
+</div>
+
+<script>
+/* ---------- utilidades ---------- */
+const css = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
+const num = (x, d = 0) => x.toLocaleString('pt-BR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const lerp = (a, b, u) => a + (b - a) * u;
+const suave = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);   // easing
+let abaAtual = 'conta';
+
+function prepCanvas(cv, altura) {
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.height = altura + 'px';
+  cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(altura * dpr);
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: cv.clientWidth, h: altura };
+}
+// Texto com contorno branco (não some sobre linhas e barras)
+function rotulo(ctx, txt, x, y, cor, font, align = 'center') {
+  ctx.font = font; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y);
+  ctx.fillStyle = cor; ctx.fillText(txt, x, y);
+}
+const MONO = s => `600 ${s}px "Roboto Mono", monospace`;
+const SANS = (s, p = 700) => `${p} ${s}px "Karla", sans-serif`;
+
+/* =====================================================
+   Tocador genérico: passos automáticos com ▶ ⏸ ↺ e pílulas
+   ===================================================== */
+const DUR = 2.5;            // unidades de t por passo (1 unidade = 1,4 s)
+function criarTocador(id, nomes, desenhar, aoMudar) {
+  const P = { passo: 0, t: 0, tocando: false, ultimo: null };
+  const box = document.getElementById('ctl-' + id);
+  box.innerHTML = `<button class="btn cheio" data-a="play">▶ Reproduzir</button>
+    <button class="btn" data-a="pause">⏸ Pausar</button>
+    <button class="btn" data-a="reset">↺ Recomeçar</button>
+    <span style="flex:1"></span><span class="pilulas"></span>`;
+  const pil = box.querySelector('.pilulas');
+  P.ir = (i, t = 0) => {
+    P.passo = i; P.t = t;
+    pil.innerHTML = nomes.map((q, k) => `<button class="passo ${k === i ? 'on' : ''}" data-k="${k}">${q}</button>`).join('');
+    if (aoMudar) aoMudar(i);
+    if (abaAtual === id) desenhar(P);
+  };
+  P.pausar = () => { P.tocando = false; P.ultimo = null; };
+  const quadro = ts => {
+    if (!P.tocando) return;
+    if (P.ultimo !== null) P.t += (ts - P.ultimo) / 1400;
+    P.ultimo = ts;
+    if (P.t >= DUR) { if (P.passo < nomes.length - 1) P.ir(P.passo + 1); else { P.t = DUR; P.pausar(); } }
+    if (abaAtual === id) desenhar(P);
+    if (P.tocando) requestAnimationFrame(quadro);
+  };
+  P.tocar = () => { if (!P.tocando) { if (P.passo === nomes.length - 1 && P.t >= DUR) P.ir(0); P.tocando = true; P.ultimo = null; requestAnimationFrame(quadro); } };
+  box.onclick = e => {
+    const a = e.target.dataset.a, k = e.target.dataset.k;
+    if (a === 'play') P.tocar();
+    if (a === 'pause') P.pausar();
+    if (a === 'reset') { P.pausar(); P.ir(0); }
+    if (k !== undefined) { P.pausar(); P.ir(+k, DUR); }   // pílula: mostra o passo já completo
+  };
+  P.desenhar = () => desenhar(P);
+  return P;
+}
+
+/* ---------- abas ---------- */
+const TOC = {};
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  abaAtual = b.dataset.aba;
+  document.querySelectorAll('.aba').forEach(s => s.classList.toggle('on', s.id === 'aba-' + abaAtual));
+  Object.values(TOC).forEach(p => p.pausar());
+  TOC[abaAtual].desenhar();
+  if (abaAtual !== 'conta' && abaAtual !== 'cred') TOC[abaAtual].tocar();   // gráficos tocam sozinhos
+});
+
+/* =====================================================
+   Diagramas de fluxo (abas 1 e 2)
+   Cada caixa tem posição [coluna, linha] no desktop (3×2) e no celular (2×3).
+   Cada seta: [de, para, texto, cor, deslocamento lateral, lado do rótulo]
+   ===================================================== */
+const DIAG = {
+  conta: {
+    caixas: {
+      cli:  { t1: 'Cliente',       t2: 'pessoa física',               cor: 'ok',      larga: [0, 0], estreita: [0, 0] },
+      tom:  { t1: 'Loja Exemplo',  t2: 'tomadora · marca e app',      cor: 'acento',  larga: [1, 0], estreita: [1, 0] },
+      info: { info: ['No app do cliente:', 'Conta Loja Exemplo', 'oferecida pela Prestadora X,', 'instituição autorizada pelo BC'], larga: [2, 0], estreita: [0, 2] },
+      loj:  { t1: 'Lojistas',      t2: 'aceitam o cartão',            cor: 'atencao', larga: [0, 1], estreita: [0, 1] },
+      pre:  { t1: 'Prestadora X',  t2: 'licença do BC · conta e cartão', cor: 'prest', larga: [1, 1], estreita: [1, 1] },
+      bc:   { t1: 'Banco Central', t2: 'supervisiona a prestadora',   cor: 'text',    larga: [2, 1], estreita: [1, 2] },
+    },
+    passos: [
+      { nome: '1 · Contrato', txt: '<b>1. Contrato de BaaS.</b> A Loja Exemplo (<b>tomadora</b>) contrata a <b style="color:var(--prest)">Prestadora X</b>, autorizada pelo Banco Central. A loja passa a usar, por APIs, a conta e o cartão da prestadora. A licença continua sendo da prestadora, que responde ao BC.',
+        setas: [['tom', 'pre', 'contrato de BaaS', 'acento', -12, 'esq'], ['pre', 'tom', 'APIs: conta e cartão', 'prest', 12, 'dir'], ['bc', 'pre', 'supervisiona', 'text', 0, 'cima']] },
+      { nome: '2 · Abertura da conta', txt: '<b>2. Abertura da conta.</b> O cliente pede a conta no app com a marca da loja. A loja repassa os dados, e a prestadora faz a verificação do cliente (KYC) e abre a conta, que é dela. O app precisa mostrar que a loja não é banco e quem presta o serviço.',
+        setas: [['cli', 'tom', 'pede a conta no app', 'ok', 0, 'cima'], ['tom', 'pre', 'dados do cliente (KYC)', 'acento', 0, 'dir'], ['pre', 'cli', 'conta aberta na prestadora', 'prest', 0, 'esq']] },
+      { nome: '3 · Uso do cartão', txt: '<b>3. Uso do cartão.</b> O cliente compra em qualquer loja que aceite o cartão. A prestadora, emissora do cartão, debita a conta do cliente e paga a compra pela bandeira. Cada compra gera tarifa de intercâmbio para o emissor.',
+        setas: [['cli', 'loj', 'compra R$ 100 no cartão', 'ok', 0, 'dir'], ['pre', 'loj', 'paga a compra', 'prest', 0, 'cima']] },
+      { nome: '4 · Divisão da receita', txt: '<b>4. Divisão da receita.</b> A prestadora repassa à loja parte do intercâmbio e das tarifas, e a loja paga a prestadora pelo serviço. A loja ganha uma nova linha de receita sem ter licença própria.',
+        setas: [['pre', 'tom', 'repassa parte da receita', 'prest', 12, 'dir'], ['tom', 'pre', 'paga tarifa por conta', 'acento', -12, 'esq']] },
+    ],
+  },
+  cred: {
+    caixas: {
+      res:  { t1: 'Restaurante',     t2: 'vende pelo app',                  cor: 'ok',     larga: [0, 0], estreita: [0, 0] },
+      app:  { t1: 'App de Delivery', t2: 'tomadora · dados e app',          cor: 'acento', larga: [1, 0], estreita: [1, 0] },
+      info: { info: ['No app do restaurante:', 'Crédito de R$ 50 mil', 'concedido pela Prestadora Y,', 'instituição autorizada pelo BC'], larga: [2, 0], estreita: [0, 1] },
+      pre:  { t1: 'Prestadora Y',    t2: 'licença do BC · credora', cor: 'prest', larga: [1, 1], estreita: [1, 1] },
+      bc:   { t1: 'Banco Central',   t2: 'supervisiona a prestadora',       cor: 'text',   larga: [2, 1], estreita: [1, 2] },
+    },
+    passos: [
+      { nome: '1 · Dados', txt: '<b>1. Dados.</b> O app conhece as vendas de cada restaurante. Com o consentimento do restaurante, envia esse histórico à <b style="color:var(--prest)">Prestadora Y</b>, que faz a análise de crédito.',
+        setas: [['res', 'app', 'vendas no app', 'ok', 0, 'cima'], ['app', 'pre', 'histórico de vendas', 'acento', 0, 'dir']] },
+      { nome: '2 · Concessão', txt: '<b>2. Concessão.</b> A prestadora aprova e libera R$ 50 mil de capital de giro. O contrato é com a prestadora, e o empréstimo fica no balanço dela; o restaurante vê a oferta dentro do app.',
+        setas: [['pre', 'res', 'R$ 50 mil de capital de giro', 'prest', 0, 'esq'], ['app', 'res', 'oferta no app', 'acento', 0, 'cima']] },
+      { nome: '3 · Pagamento', txt: '<b>3. Pagamento.</b> As parcelas são descontadas das vendas que passam pelo app: ele retém uma parte do repasse ao restaurante e paga a prestadora. Isso reduz o risco de crédito.',
+        setas: [['res', 'app', 'vendas pelo app', 'ok', 0, 'cima'], ['app', 'pre', 'retém parte e paga a parcela', 'acento', 0, 'dir']] },
+      { nome: '4 · Juros e supervisão', txt: '<b>4. Juros e supervisão.</b> Os juros pagam o funding, cobrem as perdas e remuneram a prestadora; o app fica com uma parte. A prestadora responde ao BC por todo o processo, inclusive pelo que o app faz.',
+        setas: [['pre', 'app', 'parte dos juros', 'prest', 0, 'dir'], ['bc', 'pre', 'supervisiona', 'text', 0, 'cima']] },
+    ],
+  },
+};
+
+// Calcula as caixas em pixels
+function layout(cfg, w, estreito) {
+  const bw = estreito ? w * 0.45 : Math.min(200, w * 0.28), bh = 58;
+  const xs = estreito ? [6, w - bw - 6] : [6, w / 2 - bw / 2, w - bw - 6];
+  const ys = estreito ? [20, 180, 340] : [30, 210];
+  const B = {};
+  for (const [k, c] of Object.entries(cfg.caixas)) {
+    const [col, lin] = estreito ? c.estreita : c.larga;
+    B[k] = { ...c, x: xs[col], y: ys[lin], w: bw, h: c.info ? 86 : bh };
+  }
+  return B;
+}
+const centro = b => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+function borda(b, p) {
+  const c = centro(b), dx = p.x - c.x, dy = p.y - c.y;
+  const s = Math.min(Math.abs((b.w / 2) / (dx || 1e-9)), Math.abs((b.h / 2) / (dy || 1e-9)));
+  return { x: c.x + dx * s, y: c.y + dy * s };
+}
+
+function desenharDiag(id, P) {
+  const cfg = DIAG[id];
+  const cv = document.getElementById(id === 'conta' ? 'cvConta' : 'cvCred');
+  const estreito = cv.parentElement.clientWidth < 600;
+  const { ctx, w, h } = prepCanvas(cv, estreito ? 545 : 310);
+  ctx.clearRect(0, 0, w, h);
+  const B = layout(cfg, w, estreito);
+  const fs = estreito ? 11 : 13;
+  const rotulos = [];
+
+  for (let k = 0; k <= P.passo; k++) {
+    const atual = k === P.passo;
+    cfg.passos[k].setas.forEach(([de, para, txt, cor, off, lado]) => {
+      const a = B[de], b = B[para];
+      // normal "canônica" do par (independe do sentido), para separar ida e volta
+      const [q1, q2] = de < para ? [a, b] : [b, a];
+      const ca = centro(q1), cb = centro(q2), L = Math.hypot(cb.x - ca.x, cb.y - ca.y);
+      const n = { x: -(cb.y - ca.y) / L, y: (cb.x - ca.x) / L };
+      const p1 = borda(a, centro(b)), p2 = borda(b, centro(a));
+      p1.x += n.x * off; p1.y += n.y * off; p2.x += n.x * off; p2.y += n.y * off;
+      const c = css(cor);
+      ctx.globalAlpha = atual ? 1 : 0.2;
+      ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.setLineDash(atual ? [] : [5, 5]);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); ctx.setLineDash([]);
+      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      ctx.fillStyle = c; ctx.beginPath();
+      ctx.moveTo(p2.x, p2.y); ctx.lineTo(p2.x - 11 * Math.cos(ang - .4), p2.y - 11 * Math.sin(ang - .4));
+      ctx.lineTo(p2.x - 11 * Math.cos(ang + .4), p2.y - 11 * Math.sin(ang + .4)); ctx.fill();
+      ctx.globalAlpha = 1;
+      if (atual) {
+        for (let m = 0; m < 3; m++) {            // "moedas" andando pela seta
+          const u = (P.t + m / 3) % 1;
+          ctx.beginPath(); ctx.arc(p1.x + (p2.x - p1.x) * u, p1.y + (p2.y - p1.y) * u, 5.5, 0, 7);
+          ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+        }
+        // rótulo ao lado do meio da seta, no lado indicado (esq, dir, cima)
+        ctx.font = MONO(fs); const tw = ctx.measureText(txt).width;
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, diag = Math.abs(p2.y - p1.y) > 20 && Math.abs(p2.x - p1.x) > 20;
+        const pos = { esq: [mx - 12 - tw / 2, my + (diag ? 12 : 0)], dir: [mx + 12 + tw / 2, my], cima: [mx, my - 15] }[lado];
+        rotulos.push([txt, pos[0], pos[1], c]);
+      }
+    });
+  }
+  // caixas por cima das setas
+  for (const b of Object.values(B)) {
+    if (b.info) {
+      ctx.fillStyle = css('acento-bg'); ctx.strokeStyle = css('acento'); ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      b.info.forEach((t, i) => {
+        ctx.fillStyle = i === 0 ? css('text-dim') : i === 1 ? css('acento') : css('text');
+        ctx.font = i === 1 ? SANS(fs + 2) : SANS(fs - (estreito ? 1 : 0), i === 0 ? 700 : 500);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(t, b.x + 10, b.y + 15 + i * 19);
+      });
+      continue;
+    }
+    const c = css(b.cor);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = c; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = SANS(fs + 3); ctx.fillText(b.t1, b.x + b.w / 2, b.y + b.h / 2 - 9);
+    ctx.fillStyle = css('text-dim'); ctx.font = SANS(fs - (estreito ? 1 : 0), 500);
+    ctx.fillText(b.t2, b.x + b.w / 2, b.y + b.h / 2 + 11);
+  }
+  // rótulos das setas: ao lado delas (desktop) ou em lista embaixo (celular)
+  if (estreito) {
+    rotulos.forEach(([t, , , c], i) => {
+      const y = 456 + i * 24;
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(12, y, 5.5, 0, 7); ctx.fill();
+      ctx.font = MONO(fs + 1); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, 24, y);
+    });
+  } else rotulos.forEach(([t, x, y, c]) => rotulo(ctx, t, x, y, c, MONO(fs)));
+}
+for (const id of ['conta', 'cred'])
+  TOC[id] = criarTocador(id, DIAG[id].passos.map(p => p.nome), P => desenharDiag(id, P),
+    i => document.getElementById('leg-' + id).innerHTML = DIAG[id].passos[i].txt);
+
+/* =====================================================
+   ABA 3 — quem fica com cada R$ 100 de receita
+   Cada fatia diz em que passo aparece (1 = custos, 2 = prestadora, 3 = tomadora)
+   ===================================================== */
+const FATIAS = {
+  conta:   [['Custos: processamento, bandeira, fraude', 'Custos', 30, 'atencao', 1], ['Prestadora', 'Prest.', 25, 'prest', 2], ['Tomadora', 'Tomad.', 45, 'acento', 3]],
+  credito: [['Funding', 'Funding', 40, 'atencao', 1], ['Perdas', 'Perdas', 25, 'mau', 1], ['Prestadora', 'Prest.', 10, 'prest', 2], ['Tomadora', 'Tomad.', 25, 'acento', 3]],
+};
+const REC = ['1 · Receita', '2 · Custos', '3 · Prestadora', '4 · Tomadora'];
+
+function desenharRec(P) {
+  const cv = document.getElementById('cvRec');
+  const estreito = cv.parentElement.clientWidth < 600;
+  const { ctx, w, h } = prepCanvas(cv, estreito ? 300 : 280);
+  ctx.clearRect(0, 0, w, h);
+  const mL = estreito ? 6 : 170, mR = 12, bh = 58;
+  const xs = v => mL + (w - mL - mR) * v / 100;
+  const linhas = [['conta', 'Conta e cartão', 'intercâmbio e tarifas'], ['credito', 'Crédito', 'juros']];
+  const y0 = estreito ? [40, 160] : [36, 156];
+  const fs = estreito ? 11 : 12.5;
+
+  linhas.forEach(([k, titulo, sub], li) => {
+    const y = y0[li];
+    // títulos
+    ctx.fillStyle = css('text'); ctx.textBaseline = 'middle';
+    if (estreito) { ctx.textAlign = 'left'; ctx.font = SANS(fs + 2); ctx.fillText(titulo, mL, y - 16);
+      ctx.fillStyle = css('text-dim'); ctx.font = SANS(fs, 500); ctx.textAlign = 'right'; ctx.fillText(sub, w - mR, y - 16); }
+    else { ctx.textAlign = 'right'; ctx.font = SANS(fs + 3); ctx.fillText(titulo, mL - 14, y + bh / 2 - 9);
+      ctx.fillStyle = css('text-dim'); ctx.font = SANS(fs, 500); ctx.fillText(sub, mL - 14, y + bh / 2 + 11); }
+    // fundo: receita ainda não dividida
+    ctx.fillStyle = css('grade'); ctx.fillRect(xs(0), y, xs(100) - xs(0), bh);
+    // fatias que já apareceram (a do passo atual cresce)
+    let acc = 0;
+    for (const [nome, curto, v, cor, passo] of FATIAS[k]) {
+      if (passo > P.passo) break;
+      const u = passo === P.passo ? suave(P.t / 1.2) : 1;
+      const larg = v * u;
+      ctx.fillStyle = css(cor); ctx.fillRect(xs(acc), y, xs(acc + larg) - xs(acc), bh);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(xs(acc), y, xs(acc + larg) - xs(acc), bh);
+      if (u > 0.9) {
+        const px = xs(acc + v) - xs(acc), cx = (xs(acc) + xs(acc + v)) / 2;
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = SANS(fs);
+        const nm = ctx.measureText(nome).width + 12 < px ? nome : curto;   // nome curto se não couber
+        ctx.fillText(nm, cx, y + bh / 2 - 9);
+        ctx.font = MONO(fs + 1); if (ctx.measureText('R$ ' + v).width + 6 < px) ctx.fillText('R$ ' + v, cx, y + bh / 2 + 11);
+      }
+      acc += v;
+    }
+    // passo 1: a barra inteira é a receita
+    if (P.passo === 0) {
+      const u = suave(P.t / 1.2);
+      ctx.fillStyle = css('neutro'); ctx.fillRect(xs(0), y, (xs(100) - xs(0)) * u, bh);
+      if (u > 0.9) { ctx.fillStyle = '#fff'; ctx.font = SANS(fs + 2); ctx.textAlign = 'center'; ctx.fillText('Receita: R$ 100', xs(50), y + bh / 2); }
+    }
+  });
+  // eixo
+  ctx.fillStyle = css('text-dim'); ctx.font = MONO(fs - 1); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let v = 0; v <= 100; v += (estreito ? 25 : 10)) ctx.fillText(v, xs(v), y0[1] + bh + 8);
+  ctx.fillText('R$ por R$ 100 de receita', xs(50), y0[1] + bh + 26);
+
+  // números: só aparecem quando a fatia correspondente já foi mostrada
+  const mostra = (id, v, passo) => document.getElementById(id).textContent = P.passo >= passo ? 'R$ ' + v : '—';
+  mostra('rC1', 45, 3); mostra('rC2', 25, 2); mostra('rK1', 25, 3); mostra('rK2', 10, 2);
+}
+TOC.rec = criarTocador('rec', REC, desenharRec);
+
+/* =====================================================
+   ABA 4 — a mesma loja antes e depois do BaaS
+   Margem por cliente/ano (R$). Coerente com a aba 3:
+   conta: R$ 10/mês × 12 × 45% = R$ 54 ; crédito: R$ 240 × 25% = R$ 60
+   ===================================================== */
+const VAREJO = 120;
+const ADIC = [   // [nome, valor, cor, passo em que entra]
+  ['Conta e cartão', 10 * 12 * 0.45, 'prest', 1],
+  ['Crédito', 240 * 0.25, 'atencao', 2],
+  ['Fidelização (compra mais)', 30, 'ok', 3],
+];
+const AD = ['1 · Antes do BaaS', '2 · + Conta e cartão', '3 · + Crédito', '4 · + Fidelização'];
+
+function desenharAd(P) {
+  const cv = document.getElementById('cvAd');
+  const estreito = cv.parentElement.clientWidth < 600;
+  const { ctx, w, h } = prepCanvas(cv, estreito ? 300 : 280);
+  ctx.clearRect(0, 0, w, h);
+  const VMAX = 300, mL = estreito ? 6 : 120, mR = 12, bh = 58;
+  const xs = v => mL + (w - mL - mR) * v / VMAX;
+  const yA = estreito ? 40 : 36, yD = estreito ? 160 : 156, fs = estreito ? 11 : 12.5;
+
+  // grade
+  ctx.strokeStyle = css('grade'); ctx.lineWidth = 1; ctx.fillStyle = css('text-dim'); ctx.font = MONO(fs - 1);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let v = 0; v <= VMAX; v += (estreito ? 100 : 50)) {
+    ctx.beginPath(); ctx.moveTo(xs(v), yA - 6); ctx.lineTo(xs(v), yD + bh + 4); ctx.stroke();
+    ctx.fillText(v, xs(v), yD + bh + 8);
+  }
+  ctx.fillText('margem por cliente/ano (R$)', xs(VMAX / 2), yD + bh + 26);
+
+  // títulos
+  ctx.fillStyle = css('text'); ctx.font = SANS(fs + 3); ctx.textBaseline = 'middle';
+  if (estreito) { ctx.textAlign = 'left'; ctx.fillText('Antes', mL, yA - 16); ctx.fillText('Depois do BaaS', mL, yD - 16); }
+  else { ctx.textAlign = 'right'; ctx.fillText('Antes', mL - 14, yA + bh / 2); ctx.fillText('Depois', mL - 14, yD + bh / 2 - 9);
+    ctx.fillStyle = css('text-dim'); ctx.font = SANS(fs, 500); ctx.fillText('do BaaS', mL - 14, yD + bh / 2 + 11); }
+
+  // barra "antes": só varejo (no passo 1 ela cresce)
+  const u0 = P.passo === 0 ? suave(P.t / 1.2) : 1;
+  const barra = (y, x0, v, cor, txt, u) => {
+    ctx.fillStyle = css(cor); ctx.fillRect(xs(x0), y, (xs(x0 + v) - xs(x0)) * u, bh);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(xs(x0), y, (xs(x0 + v) - xs(x0)) * u, bh);
+    if (u > 0.9) {
+      const px = xs(x0 + v) - xs(x0), cx = (xs(x0) + xs(x0 + v)) / 2;
+      ctx.font = SANS(fs); const nome = ctx.measureText(txt).width + 10 < px ? txt : txt.split(' ')[0];
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (ctx.measureText(nome).width + 6 < px) ctx.fillText(nome, cx, y + bh / 2 - 9);
+      ctx.font = MONO(fs); ctx.fillText(num(v), cx, y + bh / 2 + 11);
+    }
+  };
+  barra(yA, 0, VAREJO, 'neutro', 'Varejo', u0);
+  // barra "depois": varejo + o que cada passo acrescenta
+  barra(yD, 0, VAREJO, 'neutro', 'Varejo', u0);
+  let acc = VAREJO, fin = 0;
+  for (const [nome, v, cor, passo] of ADIC) {
+    if (passo > P.passo) break;
+    const u = passo === P.passo ? suave(P.t / 1.2) : 1;
+    barra(yD, acc, v, cor, nome, u);
+    acc += v * u; if (passo <= 2) fin += v * u;
+  }
+  // total ao lado da barra "depois"
+  if (P.passo > 0) {
+    if (estreito) rotulo(ctx, 'total R$ ' + num(acc), w - mR, yD - 16, css('acento'), MONO(fs + 1), 'right');
+    else rotulo(ctx, 'R$ ' + num(acc), xs(acc) + 8, yD + bh / 2, css('acento'), MONO(fs + 2), 'left');
+  }
+
+  document.getElementById('aA').textContent = 'R$ ' + num(VAREJO * u0);
+  document.getElementById('aD').textContent = 'R$ ' + num(P.passo === 0 ? VAREJO * u0 : acc);
+  document.getElementById('aF').textContent = 'R$ ' + num(fin);
+  document.getElementById('aG').textContent = '+' + num((acc / VAREJO - 1) * 100) + '%';
+}
+TOC.ad = criarTocador('ad', AD, desenharAd);
+
+/* ---------- início ---------- */
+window.addEventListener('resize', () => TOC[abaAtual].desenhar());
+Object.values(TOC).forEach(p => p.ir(0));
+TOC.conta.desenhar();
+document.fonts && document.fonts.ready.then(() => TOC[abaAtual].desenhar());
+</script>
+</body>
+</html>

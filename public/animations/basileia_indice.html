@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Índice de Basileia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,600;1,600&family=Hanken+Grotesk:wght@400;500;700&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f9f8f5; --bg-card:#ffffff;
+  --text:#1f2328; --text-dim:#545b64;
+  --acento:#be185d;      /* identidade: magenta (crédito) */
+  --caixa:#0369a1;       /* azul: caixa */
+  --tit:#0f766e;         /* verde-petróleo: títulos públicos */
+  --dep:#6b7280;         /* cinza: depósitos */
+  --bc:#9a4507;          /* âmbar escuro: Banco Central (redesconto) e alerta */
+  --ok:#166534; --mau:#b91c1c;
+  --grade:#e6e1d8;
+  --acento-bg:#fcebf3; --ok-bg:#e8f5ec; --mau-bg:#fdecec; --bc-bg:#fdf1e3;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Hanken Grotesk',system-ui,sans-serif;line-height:1.55}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 40px}
+.tag{display:inline-block;font-family:'Source Code Pro',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acento);background:var(--acento-bg);padding:4px 10px;border-radius:999px}
+h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(30px,5vw,46px);line-height:1.1;margin:12px 0 8px}
+h1 em{color:var(--acento);font-style:italic}
+.lead{color:var(--text-dim);max-width:740px;margin:0 0 22px;font-size:17px}
+.lead b{color:var(--text)}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+nav button{font:500 15px 'Hanken Grotesk',sans-serif;border:1.5px solid var(--acento);background:#fff;color:var(--acento);padding:8px 18px;border-radius:999px;cursor:pointer}
+nav button.on{background:var(--acento);color:#fff}
+.aba{display:none;animation:entra .45s ease}
+.aba.on{display:block}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{background:var(--bg-card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.04);padding:20px;margin-bottom:16px}
+canvas{display:block;width:100%}
+.ctrl-anim{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.btn{font:500 14px 'Hanken Grotesk',sans-serif;border:1.5px solid var(--acento);background:#fff;color:var(--acento);padding:7px 14px;border-radius:8px;cursor:pointer}
+.btn.cheio{background:var(--acento);color:#fff}
+.pilulas{display:flex;gap:6px;flex-wrap:wrap}
+.passo{font:500 13px 'Hanken Grotesk',sans-serif;border:1px solid var(--grade);background:#fff;color:var(--text-dim);padding:6px 12px;border-radius:999px;cursor:pointer}
+.passo.on{background:var(--acento);border-color:var(--acento);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.stat{background:var(--bg);border-radius:10px;padding:10px 12px}
+.stat .n{font-family:'Source Code Pro',monospace;font-size:21px;font-weight:600}
+.stat .r{font-size:13px;color:var(--text-dim)}
+.nota{color:var(--text-dim);font-size:13px;font-family:'Source Code Pro',monospace;margin-top:10px}
+footer{margin-top:26px;color:var(--text-dim);font-size:13px;text-align:center;font-family:'Source Code Pro',monospace}
+@media (max-width:640px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stat .n{font-size:17px}
+  .card{padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">Regulação prudencial</span>
+  <h1>O Índice de <em>Basileia</em></h1>
+  <p class="lead"><b>Índice de Basileia = Patrimônio de Referência ÷ Ativos ponderados pelo risco (RWA).</b> Neste banco fictício, caixa e títulos públicos pesam 0% e o crédito pesa 100%; o mínimo é 10,5% (8% + 2,5% de adicional de conservação).</p>
+
+  <nav>
+    <button class="on" data-aba="jur">① Juros do crédito</button>
+    <button data-aba="per">② Perdas</button>
+    <button data-aba="liq">③ Crise de liquidez</button>
+  </nav>
+
+  <section class="aba on" id="aba-jur">
+    <div class="card">
+      <canvas id="cv-jur"></canvas>
+      <div class="stats">
+        <div class="stat"><div class="n" id="jur-1" style="color:var(--ok)"></div><div class="r">lucro retido no ano</div></div>
+        <div class="stat"><div class="n" id="jur-2"></div><div class="r">excesso sobre a meta de 14,3%</div></div>
+        <div class="stat"><div class="n" id="jur-3" style="color:var(--acento)"></div><div class="r">carteira de crédito (= RWA)</div></div>
+        <div class="stat"><div class="n" id="jur-4"></div><div class="r">Índice de Basileia</div></div>
+      </div>
+      <div class="ctrl-anim" id="ctl-jur"></div>
+      <div class="nota">Sem inadimplência · lucro = 18% do crédito + 10% dos títulos − 10% dos depósitos − custos e impostos (2,3% do crédito), todo retido · ao reemprestar, o banco volta ao índice de 14,3%, financiado com novos depósitos</div>
+    </div>
+  </section>
+
+  <section class="aba" id="aba-per">
+    <div class="card">
+      <canvas id="cv-per"></canvas>
+      <div class="stats">
+        <div class="stat"><div class="n" id="per-1" style="color:var(--mau)"></div><div class="r">perda com crédito</div></div>
+        <div class="stat"><div class="n" id="per-2"></div><div class="r">patrimônio (PR)</div></div>
+        <div class="stat"><div class="n" id="per-3" style="color:var(--acento)"></div><div class="r">RWA (= crédito)</div></div>
+        <div class="stat"><div class="n" id="per-4"></div><div class="r">Índice de Basileia</div></div>
+      </div>
+      <div class="ctrl-anim" id="ctl-per"></div>
+      <div class="nota">Perda = % da carteira de crédito de R$ 70 que não volta; ela sai do ativo e do patrimônio ao mesmo tempo</div>
+    </div>
+  </section>
+
+  <section class="aba" id="aba-liq">
+    <div class="card">
+      <canvas id="cv-liq"></canvas>
+      <div class="stats">
+        <div class="stat"><div class="n" id="liq-1" style="color:var(--mau)"></div><div class="r">saques ainda não pagos</div></div>
+        <div class="stat"><div class="n" id="liq-2" style="color:var(--mau)"></div><div class="r">perda nas vendas forçadas</div></div>
+        <div class="stat"><div class="n" id="liq-3"></div><div class="r">patrimônio (PR)</div></div>
+        <div class="stat"><div class="n" id="liq-4"></div><div class="r">Índice de Basileia</div></div>
+      </div>
+      <div class="ctrl-anim" id="ctl-liq"></div>
+      <div class="nota">Saques de R$ 50 · títulos vendidos com 5% de desconto · crédito vendido às pressas (fire sale) com 50% de desconto · redesconto do BC de R$ 40 com garantia de títulos e crédito</div>
+    </div>
+  </section>
+
+  <footer>Prof. José Américo</footer>
+</div>
+
+<script>
+/* ---------- utilidades ---------- */
+const css = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
+const num = (x, d = 1) => x.toLocaleString('pt-BR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const brl = x => (x < -1e-9 ? '−' : '') + 'R$ ' + num(Math.abs(x));
+const pct = x => num(x * 100) + '%';
+const lerp = (a, b, u) => a + (b - a) * u;
+const suave = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);   // easing
+const MONO = s => `600 ${s}px "Source Code Pro", monospace`;
+const SANS = (s, p = 700) => `${p} ${s}px "Hanken Grotesk", sans-serif`;
+let abaAtual = 'jur';
+
+function prepCanvas(cv, altura) {
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.height = altura + 'px';
+  cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(altura * dpr);
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: cv.clientWidth, h: altura };
+}
+function rotulo(ctx, txt, x, y, cor, font, align = 'center') {
+  ctx.font = font; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y);
+  ctx.fillStyle = cor; ctx.fillText(txt, x, y);
+}
+
+/* =====================================================
+   Tocador genérico: passos automáticos com ▶ ⏸ ↺ e pílulas
+   ===================================================== */
+const DUR = 2.5;            // unidades de t por passo (1 unidade = 1,4 s)
+function criarTocador(id, nomes, desenhar) {
+  const P = { passo: 0, t: 0, tocando: false, ultimo: null };
+  const box = document.getElementById('ctl-' + id);
+  box.innerHTML = `<button class="btn cheio" data-a="play">▶ Reproduzir</button>
+    <button class="btn" data-a="pause">⏸ Pausar</button>
+    <button class="btn" data-a="reset">↺ Recomeçar</button>
+    <span style="flex:1"></span><span class="pilulas"></span>`;
+  const pil = box.querySelector('.pilulas');
+  P.ir = (i, t = 0) => {
+    P.passo = i; P.t = t;
+    pil.innerHTML = nomes.map((q, k) => `<button class="passo ${k === i ? 'on' : ''}" data-k="${k}">${q}</button>`).join('');
+    if (abaAtual === id) desenhar(P);
+  };
+  P.pausar = () => { P.tocando = false; P.ultimo = null; };
+  const quadro = ts => {
+    if (!P.tocando) return;
+    if (P.ultimo !== null) P.t += (ts - P.ultimo) / 1400;
+    P.ultimo = ts;
+    if (P.t >= DUR) { if (P.passo < nomes.length - 1) P.ir(P.passo + 1); else { P.t = DUR; P.pausar(); } }
+    if (abaAtual === id) desenhar(P);
+    if (P.tocando) requestAnimationFrame(quadro);
+  };
+  P.tocar = () => { if (!P.tocando) { if (P.passo === nomes.length - 1 && P.t >= DUR) P.ir(0); P.tocando = true; P.ultimo = null; requestAnimationFrame(quadro); } };
+  box.onclick = e => {
+    const a = e.target.dataset.a, k = e.target.dataset.k;
+    if (a === 'play') P.tocar();
+    if (a === 'pause') P.pausar();
+    if (a === 'reset') { P.pausar(); P.ir(0); }
+    if (k !== undefined) { P.pausar(); P.ir(+k, DUR); }   // pílula: mostra o passo já completo
+  };
+  P.desenhar = () => desenhar(P);
+  return P;
+}
+
+/* =====================================================
+   Estados do balanço (R$). Ativo = caixa + títulos + crédito;
+   Passivo = depósitos + redesconto do BC + PL. "pend" = saques pedidos
+   e ainda não pagos (fazem parte dos depósitos). "de" = de qual passo
+   a animação parte (padrão: o anterior).
+   Índice de Basileia = PL ÷ crédito (só o crédito pesa 100%).
+   ===================================================== */
+const B0 = { caixa: 10, tit: 20, cred: 70, dep: 90, pend: 0, bc: 0, pl: 10, perda: 0, lucro: 0 };
+// Aba 1: o ciclo pró-cíclico. Cada ano: (a) o lucro dos juros entra no caixa e fica retido no PL;
+// (b) o excesso de capital vira crédito novo, até o índice voltar a 14,3%. Sem inadimplência.
+const ALVO = 10 / 70;                                   // índice que o banco mantém ao reemprestar
+const lucroAno = (cred, dep) => 0.18 * cred + 0.10 * 20 - 0.10 * dep - cred * 1.6 / 70;
+function cicloJuros() {
+  const ps = [{ nome: '1 · Ano 0', s: { ...B0, l1: 0, l2: 0, l3: 0 } }];
+  let pl = 10, cred = 70, dep = 90, ls = { l1: 0, l2: 0, l3: 0 };
+  for (let ano = 1; ano <= 3; ano++) {
+    const L = lucroAno(cred, dep);
+    ls = { ...ls, ['l' + ano]: L };
+    ps.push({ nome: `${2 * ano} · Ano ${ano}: lucro retido`, fase: 'lucro', s: { ...B0, caixa: 10 + L, cred, dep, pl: pl + L, lucro: L, ...ls } });
+    pl += L; cred = pl / ALVO; dep = 30 + cred - pl;
+    ps.push({ nome: `${2 * ano + 1} · Ano ${ano}: mais crédito`, fase: 'credito', s: { ...B0, cred, dep, pl, lucro: L, ...ls } });
+  }
+  return ps;
+}
+const CEN = {
+  jur: { vmax: 240, passos: cicloJuros() },
+  per: { vmax: 110, passos: [
+    { nome: '1 · Banco no início',          s: { ...B0 } },
+    { nome: '2 · Perda de 3%',              s: { ...B0, cred: 70 * 0.97, pl: 10 - 2.1, perda: 2.1 } },
+    { nome: '3 · Perda de 6%',              s: { ...B0, cred: 70 * 0.94, pl: 10 - 4.2, perda: 4.2 } },
+    { nome: '4 · Perda de 20%',             s: { ...B0, cred: 70 * 0.80, pl: 10 - 14, perda: 14 } },
+  ]},
+  liq: { vmax: 110, passos: [
+    { nome: '1 · Solvente',                 s: { ...B0 } },
+    { nome: '2 · Corrida: saques de R$ 50', s: { ...B0, caixa: 0, dep: 80, pend: 40 } },
+    { nome: '3 · Vende os títulos',         s: { ...B0, caixa: 0, tit: 0, dep: 61, pend: 21, pl: 9, perda: 1 } },
+    { nome: '4 · Fire sale do crédito',     s: { ...B0, caixa: 0, tit: 0, cred: 28, dep: 40, pend: 0, pl: -12, perda: 22 } },
+    { nome: '5 · Com o BC: redesconto',     s: { ...B0, caixa: 0, dep: 40, bc: 40 }, de: 1 },
+  ]},
+};
+// Estado interpolado do passo atual
+function estado(id, P) {
+  const ps = CEN[id].passos, alvo = ps[P.passo].s;
+  const ant = ps[ps[P.passo].de ?? Math.max(0, P.passo - 1)].s, u = suave(P.t / 1.3);
+  const s = {}; for (const k in alvo) s[k] = lerp(ant[k], alvo[k], u);
+  s.indice = s.cred > 0 ? s.pl / s.cred : 0;
+  return s;
+}
+
+/* ---------- desenho do balanço: duas colunas (ativo × passivo) ---------- */
+function balanco(ctx, x0, y0, W, H, s, vmax, fs) {
+  const base = y0 + H - 22, esc = (H - 40) / vmax;
+  const cw = Math.min(150, W * 0.36), gap = Math.min(60, W * 0.12);
+  const xA = x0 + (W - 2 * cw - gap) / 2, xP = xA + cw + gap;
+  // pilha de baixo para cima; devolve o topo
+  const pilha = (x, itens) => {
+    let y = base;
+    for (const [nome, v, cor, tracejado] of itens) {
+      if (v <= 0.05) continue;
+      const hh = v * esc; y -= hh;
+      ctx.fillStyle = css(cor); ctx.fillRect(x, y, cw, hh);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(x, y, cw, hh);
+      if (tracejado) {        // saques pendentes: listras vermelhas por cima dos depósitos
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, cw, hh); ctx.clip();
+        ctx.strokeStyle = css('mau'); ctx.lineWidth = 3;
+        for (let k = -hh; k < cw; k += 10) { ctx.beginPath(); ctx.moveTo(x + k, y + hh); ctx.lineTo(x + k + hh, y); ctx.stroke(); }
+        ctx.restore();
+        ctx.strokeStyle = css('mau'); ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, cw - 2, hh - 2);
+      }
+      if (hh > 30) {
+        const cx = x + cw / 2, cy = y + hh / 2;
+        if (tracejado) { rotulo(ctx, nome, cx, cy - 8, css('mau'), SANS(fs)); rotulo(ctx, num(v), cx, cy + 9, css('mau'), MONO(fs)); }
+        else { ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = SANS(fs); ctx.fillText(nome, cx, cy - 8); ctx.font = MONO(fs); ctx.fillText(num(v), cx, cy + 9); }
+      } else if (hh > 13) {
+        ctx.fillStyle = tracejado ? css('mau') : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = SANS(fs - 1); ctx.fillText(`${nome} ${num(v)}`, x + cw / 2, y + hh / 2);
+      }
+    }
+    return y;
+  };
+  const topoA = pilha(xA, [['Caixa', s.caixa, 'caixa'], ['Títulos', s.tit, 'tit'], ['Crédito', s.cred, 'acento']]);
+  const topoP = pilha(xP, [['Depósitos', s.dep - s.pend, 'dep'], ['Saques pedidos', s.pend, 'mau-bg', true], ['Redesconto BC', s.bc, 'bc'], ['PL', Math.max(s.pl, 0), 'ok']]);
+  // PL negativo: o ativo não cobre as dívidas — "buraco" vermelho
+  if (s.pl < -0.05) {
+    const hh = -s.pl * esc;
+    ctx.fillStyle = css('mau-bg'); ctx.fillRect(xA, topoA - hh, cw, hh);
+    ctx.strokeStyle = css('mau'); ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.strokeRect(xA, topoA - hh, cw, hh); ctx.setLineDash([]);
+    if (hh > 26) { rotulo(ctx, 'PL negativo', xA + cw / 2, topoA - hh / 2 - 8, css('mau'), SANS(fs)); rotulo(ctx, num(s.pl), xA + cw / 2, topoA - hh / 2 + 9, css('mau'), MONO(fs)); }
+  }
+  // base e títulos das colunas
+  ctx.strokeStyle = css('text'); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(xA - 10, base); ctx.lineTo(xP + cw + 10, base); ctx.stroke();
+  ctx.fillStyle = css('text'); ctx.font = SANS(fs + 2); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText('Ativo', xA + cw / 2, base + 5); ctx.fillText('Passivo + PL', xP + cw / 2, base + 5);
+  // total do ativo
+  rotulo(ctx, 'R$ ' + num(s.caixa + s.tit + s.cred), xA + cw / 2, topoA - (s.pl < 0 ? -s.pl * esc : 0) - 12, css('text-dim'), MONO(fs));
+}
+
+/* ---------- medidor do índice: barra de 0% a 25% com o mínimo ---------- */
+const MINIMO = 0.105, IMAX = 0.25;
+function medidor(ctx, x0, y0, W, s, fs) {
+  const bh = 34, xs = v => x0 + W * Math.max(0, Math.min(v, IMAX)) / IMAX;
+  ctx.fillStyle = css('text'); ctx.font = SANS(fs + 2); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillText('Índice de Basileia', x0, y0 - 30);
+  // valor grande
+  const insolv = s.pl < -0.05, abaixo = !insolv && s.indice < MINIMO - 1e-9;
+  const cor = insolv || abaixo ? css('mau') : css('ok');
+  ctx.font = MONO(fs + 12); ctx.textAlign = 'right'; ctx.fillStyle = cor;
+  ctx.fillText(insolv ? 'negativo' : pct(s.indice), x0 + W, y0 - 26);
+  // barra
+  ctx.fillStyle = css('grade'); ctx.fillRect(x0, y0, W, bh);
+  ctx.fillStyle = cor; ctx.fillRect(x0, y0, xs(s.indice) - x0, bh);
+  // linha do mínimo
+  ctx.strokeStyle = css('text'); ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
+  ctx.beginPath(); ctx.moveTo(xs(MINIMO), y0 - 6); ctx.lineTo(xs(MINIMO), y0 + bh + 6); ctx.stroke(); ctx.setLineDash([]);
+  rotulo(ctx, 'mínimo 10,5%', xs(MINIMO), y0 + bh + 16, css('text'), MONO(fs - 1));
+  ctx.fillStyle = css('text-dim'); ctx.font = MONO(fs - 1); ctx.textBaseline = 'top';
+  ctx.textAlign = 'left'; ctx.fillText('0%', x0, y0 + bh + 28); ctx.textAlign = 'right'; ctx.fillText('25%', x0 + W, y0 + bh + 28);
+}
+
+/* ---------- mini-gráfico: lucro de cada ano (o efeito se amplifica) ---------- */
+function lucros(ctx, x0, y0, W, H, s, fs) {
+  ctx.fillStyle = css('text'); ctx.font = SANS(fs + 2); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('Lucro retido em cada ano', x0, y0);
+  const base = y0 + H - 18, esc = (H - 54) / 10, bw = W / 3 * 0.55;
+  ['l1', 'l2', 'l3'].forEach((k, i) => {
+    const cx = x0 + W / 3 * (i + 0.5), v = s[k];
+    ctx.fillStyle = css('grade'); ctx.fillRect(cx - bw / 2, base - 10 * esc, bw, 10 * esc);
+    if (v > 0.05) {
+      ctx.fillStyle = css('ok'); ctx.fillRect(cx - bw / 2, base - v * esc, bw, v * esc);
+      rotulo(ctx, 'R$ ' + num(v), cx, base - v * esc - 10, css('ok'), MONO(fs));
+    }
+    ctx.fillStyle = css('text-dim'); ctx.font = MONO(fs - 1); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('Ano ' + (i + 1), cx, base + 4);
+  });
+}
+
+/* ---------- selo de situação (texto condicionado aos números) ---------- */
+function selo(ctx, x, y, s, fs, wmax, fase) {
+  let txt, cor, fundo;
+  if (fase === 'lucro')          { txt = `↑ Lucro de ${brl(s.lucro)} retido: excesso de ${brl(s.pl - ALVO * s.cred)} sobre a meta de 14,3%`; cor = 'ok'; fundo = 'ok-bg'; }
+  else if (fase === 'credito')   { txt = `↑ Excesso alavancado: carteira de ${brl(s.cred)} e índice de volta a 14,3%`; cor = 'acento'; fundo = 'acento-bg'; }
+  else if (s.pl < -0.05)              { txt = `✗ Insolvente: o ativo não paga as dívidas (PL ${brl(s.pl)})`; cor = 'mau'; fundo = 'mau-bg'; }
+  else if (s.pend > 0.05)        { txt = `⚠ Solvente, mas ilíquido: faltam ${brl(s.pend)} para pagar os saques`; cor = 'bc'; fundo = 'bc-bg'; }
+  else if (s.indice < MINIMO - 1e-9) { txt = `✗ Abaixo do mínimo regulatório de 10,5%`; cor = 'mau'; fundo = 'mau-bg'; }
+  else if (s.pl - MINIMO * s.cred < 0.05) { txt = `✓ No limite: índice igual ao mínimo, sem folga de capital`; cor = 'ok'; fundo = 'ok-bg'; }
+  else                           { txt = `✓ Acima do mínimo: sobra capital de ${brl(s.pl - MINIMO * s.cred)}`; cor = 'ok'; fundo = 'ok-bg'; }
+  let f = fs + 3; ctx.font = SANS(f);
+  while (ctx.measureText(txt).width + 26 > wmax && f > 8) ctx.font = SANS(--f);   // encolhe até caber
+  const tw = ctx.measureText(txt).width + 26;
+  ctx.fillStyle = css(fundo); ctx.beginPath(); ctx.roundRect(x, y, tw, 32, 8); ctx.fill();
+  ctx.fillStyle = css(cor); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + 13, y + 16);
+}
+
+/* ---------- desenho de cada aba ---------- */
+function desenhar(id, P) {
+  const s = estado(id, P), fase = CEN[id].passos[P.passo].fase;
+  const cv = document.getElementById('cv-' + id);
+  const estreito = cv.parentElement.clientWidth < 640;
+  const { ctx, w, h } = prepCanvas(cv, estreito ? (id === 'jur' ? 680 : 520) : 380);
+  ctx.clearRect(0, 0, w, h);
+  const fs = estreito ? 11 : 12.5;
+  if (estreito) {
+    selo(ctx, 0, 0, s, fs, w, fase);
+    balanco(ctx, 0, 44, w, 320, s, CEN[id].vmax, fs);
+    medidor(ctx, 10, 430, w - 20, s, fs);
+    if (id === 'jur') lucros(ctx, 10, 530, w - 20, 130, s, fs);
+  } else {
+    selo(ctx, 0, 0, s, fs, w, fase);
+    balanco(ctx, 0, 44, w * 0.58, h - 44, s, CEN[id].vmax, fs);
+    if (id === 'jur') { medidor(ctx, w * 0.62, 90, w * 0.36, s, fs); lucros(ctx, w * 0.62, 200, w * 0.36, 160, s, fs); }
+    else medidor(ctx, w * 0.62, 170, w * 0.36, s, fs);
+  }
+  // números
+  const st = (k, v, cor) => { const el = document.getElementById(`${id}-${k}`); el.textContent = v; if (cor) el.style.color = css(cor); };
+  const corIdx = s.pl < -0.05 || s.indice < MINIMO - 1e-9 ? 'mau' : 'ok';
+  const txtIdx = s.pl < -0.05 ? 'negativo' : pct(s.indice);
+  if (id === 'jur') { st(1, brl(s.lucro)); st(2, brl(Math.max(0, s.pl - ALVO * s.cred))); st(3, brl(s.cred)); st(4, txtIdx, corIdx); }
+  if (id === 'per') { st(1, brl(s.perda)); st(2, brl(s.pl), s.pl < 0 ? 'mau' : 'text'); st(3, brl(s.cred)); st(4, txtIdx, corIdx); }
+  if (id === 'liq') { st(1, brl(s.pend)); st(2, brl(s.perda)); st(3, brl(s.pl), s.pl < 0 ? 'mau' : 'text'); st(4, txtIdx, corIdx); }
+}
+
+/* ---------- abas e início ---------- */
+const TOC = {};
+for (const id of Object.keys(CEN)) TOC[id] = criarTocador(id, CEN[id].passos.map(p => p.nome), P => desenhar(id, P));
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  abaAtual = b.dataset.aba;
+  document.querySelectorAll('.aba').forEach(s => s.classList.toggle('on', s.id === 'aba-' + abaAtual));
+  Object.values(TOC).forEach(p => p.pausar());
+  TOC[abaAtual].desenhar(); TOC[abaAtual].tocar();     // cada aba começa a tocar sozinha
+});
+window.addEventListener('resize', () => TOC[abaAtual].desenhar());
+Object.values(TOC).forEach(p => p.ir(0));
+TOC.jur.desenhar();
+document.fonts && document.fonts.ready.then(() => TOC[abaAtual].desenhar());
+</script>
+</body>
+</html>

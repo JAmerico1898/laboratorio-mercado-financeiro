@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como funciona um FIDC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#faf8f4; --bg-card:#ffffff;
+  --text:#1f2328; --text-dim:#545b64;
+  --acento:#0f6b63;      /* identidade: verde-petróleo (cota subordinada) */
+  --senior:#1d4ed8;      /* azul: cota sênior */
+  --ok:#166534; --mau:#b91c1c; --atencao:#9a4507;
+  --grade:#e6e1d8;
+  --acento-bg:#e7f3f1; --ok-bg:#e8f5ec; --mau-bg:#fdecec;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;line-height:1.55}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 40px}
+.tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acento);background:var(--acento-bg);padding:4px 10px;border-radius:999px}
+h1{font-family:'Newsreader',serif;font-weight:600;font-size:clamp(30px,5vw,46px);line-height:1.1;margin:12px 0 8px}
+h1 em{color:var(--acento);font-style:italic}
+.lead{color:var(--text-dim);max-width:720px;margin:0 0 22px;font-size:17px}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+nav button{font:500 15px 'DM Sans',sans-serif;border:1.5px solid var(--acento);background:#fff;color:var(--acento);padding:8px 18px;border-radius:999px;cursor:pointer}
+nav button.on{background:var(--acento);color:#fff}
+.aba{display:none;animation:entra .45s ease}
+.aba.on{display:block}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{background:var(--bg-card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.04);padding:20px;margin-bottom:16px}
+canvas{display:block;width:100%}
+.ctrl-anim{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.btn{font:500 14px 'DM Sans',sans-serif;border:1.5px solid var(--acento);background:#fff;color:var(--acento);padding:7px 14px;border-radius:8px;cursor:pointer}
+.btn.cheio{background:var(--acento);color:#fff}
+.pilulas{display:flex;gap:6px;flex-wrap:wrap}
+.passo{font:500 13px 'DM Sans',sans-serif;border:1px solid var(--grade);background:#fff;color:var(--text-dim);padding:6px 12px;border-radius:999px;cursor:pointer}
+.passo.on{background:var(--acento);border-color:var(--acento);color:#fff}
+.legenda{margin-top:12px;font-size:16px;min-height:52px}
+.legenda b{color:var(--acento)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.stat{background:var(--bg);border-radius:10px;padding:10px 12px}
+.stat .n{font-family:'JetBrains Mono',monospace;font-size:21px;font-weight:600}
+.stat .r{font-size:12.5px;color:var(--text-dim)}
+.nota{color:var(--text-dim);font-size:13px;font-family:'JetBrains Mono',monospace;margin-top:10px}
+footer{margin-top:26px;color:var(--text-dim);font-size:13px;text-align:center;font-family:'JetBrains Mono',monospace}
+@media (max-width:640px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stat .n{font-size:17px}
+  .card{padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">Crédito · Securitização</span>
+  <h1>Como funciona um <em>FIDC</em></h1>
+  <p class="lead">O fundo junta dinheiro de investidores e compra recebíveis de uma empresa. Os devedores pagam, e o caixa vai primeiro para a cota sênior; a subordinada fica com o que sobrar e, por isso, é a primeira a perder.</p>
+
+  <nav>
+    <button class="on" data-aba="fluxo">① Como funciona</button>
+    <button data-aba="sim">② Subordinação</button>
+    <button data-aba="comp">③ FIDC × empréstimo</button>
+  </nav>
+
+  <!-- ===================== ABA 1 ===================== -->
+  <section class="aba on" id="aba-fluxo">
+    <div class="card">
+      <canvas id="cvFluxo"></canvas>
+      <div class="ctrl-anim" id="ctl-fluxo"></div>
+      <div class="legenda" id="legFluxo"></div>
+    </div>
+  </section>
+
+  <!-- ===================== ABA 2 ===================== -->
+  <section class="aba" id="aba-sim">
+    <div class="card">
+      <canvas id="cvSim"></canvas>
+      <div class="stats">
+        <div class="stat"><div class="n" id="stI" style="color:var(--mau)"></div><div class="r">inadimplência</div></div>
+        <div class="stat"><div class="n" id="stU"></div><div class="r">subordinação</div></div>
+        <div class="stat"><div class="n" id="stS" style="color:var(--senior)"></div><div class="r" id="stSr"></div></div>
+        <div class="stat"><div class="n" id="stJ" style="color:var(--acento)"></div><div class="r" id="stJr"></div></div>
+      </div>
+      <div class="ctrl-anim" id="ctl-sim"></div>
+      <div class="nota">PL R$ 100 mi · carteira com valor de face R$ 110 mi · sênior: 8% no período</div>
+    </div>
+  </section>
+
+  <!-- ===================== ABA 3 ===================== -->
+  <section class="aba" id="aba-comp">
+    <div class="card">
+      <canvas id="cvComp"></canvas>
+      <div class="stats">
+        <div class="stat"><div class="n" id="cV"></div><div class="r">volume financiado</div></div>
+        <div class="stat"><div class="n" id="cB" style="color:var(--mau)"></div><div class="r" id="cBr"></div></div>
+        <div class="stat"><div class="n" id="cF" style="color:var(--acento)"></div><div class="r" id="cFr"></div></div>
+        <div class="stat"><div class="n" id="cE"></div><div class="r" id="cEr"></div></div>
+      </div>
+      <div class="ctrl-anim" id="ctl-comp"></div>
+      <div class="nota">Premissas fictícias · empréstimo bancário: 30% a.a. · cota sênior: CDI + 3% = 17% a.a. · custos fixos do FIDC (estruturação, administração, custódia, auditoria, rating): R$ 2 mi/ano</div>
+    </div>
+  </section>
+
+  <footer>Prof. José Américo</footer>
+</div>
+
+<script>
+/* ---------- utilidades ---------- */
+const css = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
+const num = (x, d = 1) => x.toLocaleString('pt-BR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const brl = (x, d = 1) => 'R$ ' + num(x, d) + ' mi';
+const pct = (x, d = 1) => num(x * 100, d) + '%';
+const sinal = x => (x >= 0 ? '+' : '−') + pct(Math.abs(x));
+const lerp = (a, b, u) => a + (b - a) * u;
+const suave = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);   // easing
+let abaAtual = 'fluxo';
+
+// Prepara o canvas para telas de alta resolução
+function prepCanvas(cv, altura) {
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.height = altura + 'px';
+  cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(altura * dpr);
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: cv.clientWidth, h: altura };
+}
+// Texto com contorno branco (não some sobre linhas e barras)
+function rotulo(ctx, txt, x, y, cor, font, align = 'center') {
+  ctx.font = font; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y);
+  ctx.fillStyle = cor; ctx.fillText(txt, x, y);
+}
+
+/* =====================================================
+   Tocador genérico: passos automáticos com ▶ ⏸ ↺ e pílulas
+   t vai de 0 a DUR em cada passo; ao chegar a DUR, avança
+   ===================================================== */
+const DUR = 2.5;            // unidades de t por passo (1 unidade = 1,4 s)
+function criarTocador(id, nomes, desenhar, aoMudar) {
+  const P = { passo: 0, t: 0, tocando: false, ultimo: null };
+  const box = document.getElementById('ctl-' + id);
+  box.innerHTML = `<button class="btn cheio" data-a="play">▶ Reproduzir</button>
+    <button class="btn" data-a="pause">⏸ Pausar</button>
+    <button class="btn" data-a="reset">↺ Recomeçar</button>
+    <span style="flex:1"></span><span class="pilulas"></span>`;
+  const pil = box.querySelector('.pilulas');
+  P.ir = (i, t = 0) => {
+    P.passo = i; P.t = t;
+    pil.innerHTML = nomes.map((q, k) => `<button class="passo ${k === i ? 'on' : ''}" data-k="${k}">${q}</button>`).join('');
+    if (aoMudar) aoMudar(i);
+    if (abaAtual === id) desenhar(P);
+  };
+  P.pausar = () => { P.tocando = false; P.ultimo = null; };
+  const quadro = ts => {
+    if (!P.tocando) return;
+    if (P.ultimo !== null) P.t += (ts - P.ultimo) / 1400;
+    P.ultimo = ts;
+    if (P.t >= DUR) { if (P.passo < nomes.length - 1) P.ir(P.passo + 1); else { P.t = DUR; P.pausar(); } }
+    if (abaAtual === id) desenhar(P);
+    if (P.tocando) requestAnimationFrame(quadro);
+  };
+  P.tocar = () => { if (!P.tocando) { if (P.passo === nomes.length - 1 && P.t >= DUR) P.ir(0); P.tocando = true; P.ultimo = null; requestAnimationFrame(quadro); } };
+  box.onclick = e => {
+    const a = e.target.dataset.a, k = e.target.dataset.k;
+    if (a === 'play') P.tocar();
+    if (a === 'pause') P.pausar();
+    if (a === 'reset') { P.pausar(); P.ir(0); }
+    if (k !== undefined) { P.pausar(); P.ir(+k, DUR); }   // pílula: mostra o passo já completo
+  };
+  P.desenhar = () => desenhar(P);
+  return P;
+}
+
+/* ---------- abas ---------- */
+const TOC = {};
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  abaAtual = b.dataset.aba;
+  document.querySelectorAll('.aba').forEach(s => s.classList.toggle('on', s.id === 'aba-' + abaAtual));
+  Object.values(TOC).forEach(p => p.pausar());
+  TOC[abaAtual].desenhar();
+  TOC[abaAtual].tocar();          // cada aba começa a tocar sozinha ao ser aberta
+});
+
+/* =====================================================
+   ABA 1 — fluxo animado em 4 passos
+   ===================================================== */
+const FLUXO = [
+  { nome: '1 · Captação', txt: '<b>1. Captação.</b> Os investidores aplicam R$ 100 mi no FIDC: R$ 80 mi na <b style="color:var(--senior)">cota sênior</b> e R$ 20 mi na <b>cota subordinada</b>. O índice de subordinação é 20%.',
+    setas: [['sen', 'fidc', 'R$ 80 mi', 'senior'], ['sub', 'fidc', 'R$ 20 mi', 'acento']] },
+  { nome: '2 · Compra', txt: '<b>2. Compra da carteira.</b> O FIDC paga R$ 100 mi à vista ao cedente e recebe em troca recebíveis com valor de face de R$ 110 mi. Esse deságio de R$ 10 mi é o retorno do fundo. O cedente antecipa o caixa que só receberia no futuro.',
+    setas: [['fidc', 'ced', 'R$ 100 mi à vista', 'acento'], ['ced', 'fidc', 'recebíveis: face R$ 110 mi', 'atencao']] },
+  { nome: '3 · Cobrança', txt: '<b>3. Cobrança.</b> Os devedores (clientes do cedente) pagam as parcelas diretamente ao fundo. Sem inadimplência, entram R$ 110 mi. O custodiante confere os recebíveis e o caixa que entra.',
+    setas: [['dev', 'fidc', 'parcelas: até R$ 110 mi', 'ok']] },
+  { nome: '4 · Cascata', txt: '<b>4. Cascata de pagamentos.</b> Primeiro o fundo paga à <b style="color:var(--senior)">sênior</b> o que foi prometido: R$ 86,4 mi (+8%). Só depois a <b>subordinada</b> fica com o resto: R$ 23,6 mi (+18%). Ela ganha mais porque é a primeira a perder.',
+    setas: [['fidc', 'sen', '1º: R$ 86,4 mi', 'senior'], ['fidc', 'sub', '2º: o resto, R$ 23,6 mi', 'acento']] },
+];
+
+// Posição das caixas, proporcional à largura do canvas
+function caixas(w, h) {
+  const bw = w < 560 ? w * 0.44 : Math.min(190, w * 0.27), bh = 58;
+  if (w < 560) h = 520;   // celular: linhas mais espaçadas
+  return {
+    sen:  { x: 8,              y: h * 0.12, w: bw, h: bh,      t1: 'Cota sênior',      t2: 'recebe primeiro',        cor: 'senior' },
+    sub:  { x: 8,              y: h * 0.62, w: bw, h: bh,      t1: 'Cota subordinada', t2: 'perde primeiro',         cor: 'acento' },
+    fidc: { x: w / 2 - bw / 2, y: h * 0.37, w: bw, h: bh + 14, t1: 'FIDC',             t2: 'gestor · administrador', cor: 'text' },
+    ced:  { x: w - bw - 8,     y: h * 0.12, w: bw, h: bh,      t1: 'Cedente',          t2: 'vende os recebíveis',    cor: 'atencao' },
+    dev:  { x: w - bw - 8,     y: h * 0.62, w: bw, h: bh,      t1: 'Devedores',        t2: 'pagam as parcelas',      cor: 'ok' },
+  };
+}
+const centro = b => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+// Ponto na borda da caixa b na direção do ponto p
+function borda(b, p) {
+  const c = centro(b), dx = p.x - c.x, dy = p.y - c.y;
+  const s = Math.min(Math.abs((b.w / 2) / (dx || 1e-9)), Math.abs((b.h / 2) / (dy || 1e-9)));
+  return { x: c.x + dx * s, y: c.y + dy * s };
+}
+
+function desenharFluxo(P) {
+  const cv = document.getElementById('cvFluxo');
+  const estreito = cv.parentElement.clientWidth < 560;
+  const { ctx, w, h } = prepCanvas(cv, estreito ? 470 : 330);
+  ctx.clearRect(0, 0, w, h);
+  const B = caixas(w, h);
+  const fs = estreito ? 11 : 13;
+  const rotulos = [];   // rótulos das setas, desenhados por último (acima das caixas)
+
+  for (let k = 0; k <= P.passo; k++) {
+    const atual = k === P.passo;
+    FLUXO[k].setas.forEach(([de, para, txt, cor], i) => {
+      const a = B[de], b = B[para];
+      // deslocamento lateral quando há ida e volta entre as mesmas caixas
+      const off = (FLUXO[k].setas.length === 2 && FLUXO[k].setas[0][0] === FLUXO[k].setas[1][1]) ? (i === 0 ? -12 : 12) : 0;
+      const p1 = borda(a, centro(b)), p2 = borda(b, centro(a));
+      p1.y += off; p2.y += off;
+      const c = css(cor);
+      ctx.globalAlpha = atual ? 1 : 0.22;
+      ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.setLineDash(atual ? [] : [5, 5]);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); ctx.setLineDash([]);
+      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      ctx.fillStyle = c; ctx.beginPath();
+      ctx.moveTo(p2.x, p2.y); ctx.lineTo(p2.x - 11 * Math.cos(ang - .4), p2.y - 11 * Math.sin(ang - .4));
+      ctx.lineTo(p2.x - 11 * Math.cos(ang + .4), p2.y - 11 * Math.sin(ang + .4)); ctx.fill();
+      ctx.globalAlpha = 1;
+      if (atual) {
+        // "moedas" andando pela seta
+        for (let m = 0; m < 3; m++) {
+          const u = (P.t + m / 3) % 1;
+          ctx.beginPath(); ctx.arc(p1.x + (p2.x - p1.x) * u, p1.y + (p2.y - p1.y) * u, 5.5, 0, 7);
+          ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+        }
+        const d = off > 0 ? 18 : -18, ny = Math.cos(ang);
+        const u = de === 'fidc' ? 0.6 : 0.4;   // rótulo mais perto da caixa de fora, longe do FIDC
+        rotulos.push([txt, p1.x + (p2.x - p1.x) * u, p1.y + (p2.y - p1.y) * u + Math.abs(ny) * d, c]);
+      }
+    });
+  }
+  for (const b of Object.values(B)) {
+    const c = css(b.cor);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = c; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `700 ${fs + 3}px "DM Sans", sans-serif`; ctx.fillText(b.t1, b.x + b.w / 2, b.y + b.h / 2 - 9);
+    ctx.fillStyle = css('text-dim'); ctx.font = `${fs}px "DM Sans", sans-serif`;
+    ctx.fillText(b.t2, b.x + b.w / 2, b.y + b.h / 2 + 11);
+  }
+  if (estreito) {
+    rotulos.forEach(([t, , , c], i) => {
+      const y = 420 + i * 24;
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(14, y, 5.5, 0, 7); ctx.fill();
+      ctx.font = `600 ${fs + 1}px "JetBrains Mono", monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(t, 26, y);
+    });
+  } else rotulos.forEach(([t, x, y, c]) => rotulo(ctx, t, x, y, c, `600 ${fs}px "JetBrains Mono", monospace`));
+  ctx.fillStyle = css('text-dim'); ctx.font = `600 ${fs}px "JetBrains Mono", monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('INVESTIDORES', 8, B.sen.y - 14);
+  ctx.textAlign = 'right'; ctx.fillText('ORIGEM DO CRÉDITO', w - 8, B.ced.y - 14);
+}
+TOC.fluxo = criarTocador('fluxo', FLUXO.map(f => f.nome), desenharFluxo,
+  i => document.getElementById('legFluxo').innerHTML = FLUXO[i].txt);
+
+/* =====================================================
+   ABA 2 — subordinação em ação (automática)
+   ===================================================== */
+const FACE = 110, PL = 100, ALVO = 0.08;   // R$ mi; rentabilidade-alvo da sênior no período
+
+// Cascata: o caixa recebido paga primeiro a sênior; a subordinada fica com o resto
+function calc(inad, sub) {
+  const J = PL * sub, S = PL - J;
+  const devido = S * (1 + ALVO);
+  const rec = FACE * (1 - inad);
+  const pagoS = Math.min(devido, rec);
+  const pagoJ = Math.max(rec - devido, 0);
+  return { J, S, devido, rec, pagoS, pagoJ, perda: FACE - rec,
+           retS: pagoS / S - 1, retJ: J > 0 ? pagoJ / J - 1 : 0, lim: 1 - devido / FACE };
+}
+// Estado-alvo de cada passo; a transição entre passos é suave
+const SIM = [
+  { nome: '1 · Sem calote',          inad: 0.00, sub: 0.20 },
+  { nome: '2 · Calote de 8%',        inad: 0.08, sub: 0.20 },
+  { nome: '3 · Calote de 25%',       inad: 0.25, sub: 0.20 },
+  { nome: '4 · Subordinação de 35%', inad: 0.25, sub: 0.35 },
+];
+function estadoSim(P) {
+  const ant = SIM[Math.max(0, P.passo - 1)], alvo = SIM[P.passo], u = suave(P.t / 1.2);
+  return { inad: lerp(ant.inad, alvo.inad, u), sub: lerp(ant.sub, alvo.sub, u) };
+}
+
+function desenharSim(P) {
+  const { inad, sub } = estadoSim(P), r = calc(inad, sub);
+  // números
+  document.getElementById('stI').textContent = pct(inad, 0);
+  document.getElementById('stU').textContent = pct(sub, 0);
+  document.getElementById('stS').textContent = brl(r.pagoS);
+  document.getElementById('stSr').textContent = `sênior recebe (${sinal(r.retS)})`;
+  document.getElementById('stJ').textContent = brl(r.pagoJ);
+  document.getElementById('stJr').textContent = `subordinada recebe (${sinal(r.retJ)})`;
+
+  const cv = document.getElementById('cvSim');
+  const estreito = cv.parentElement.clientWidth < 560;
+  const { ctx, w, h } = prepCanvas(cv, estreito ? 300 : 270);
+  ctx.clearRect(0, 0, w, h);
+  const mL = estreito ? 8 : 150, mR = 14, x0 = mL, xs = v => x0 + (w - mL - mR) * v / FACE;
+  const fs = estreito ? 10.5 : 12, mono = `${fs}px "JetBrains Mono", monospace`;
+  const y1 = estreito ? 70 : 66, y2 = estreito ? 180 : 150, bh = 46;
+
+  // selo no topo: sênior recebe tudo ou perde
+  const integral = r.pagoS >= r.devido - 1e-9;
+  const selo = integral ? `✓ Sênior recebe tudo: ${brl(r.devido)}` : `✗ Sênior perde ${brl(r.devido - r.pagoS)}`;
+  ctx.font = `700 ${estreito ? 15 : 17}px "DM Sans", sans-serif`;
+  const sw = ctx.measureText(selo).width + 28;
+  ctx.fillStyle = css(integral ? 'ok-bg' : 'mau-bg'); ctx.beginPath(); ctx.roundRect(0, 4, sw, 34, 8); ctx.fill();
+  ctx.fillStyle = css(integral ? 'ok' : 'mau'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(selo, 14, 21);
+
+  // grade e eixo (R$ mi)
+  ctx.strokeStyle = css('grade'); ctx.lineWidth = 1; ctx.fillStyle = css('text-dim'); ctx.font = mono;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let v = 0; v <= FACE; v += (estreito ? 22 : 10)) {
+    ctx.beginPath(); ctx.moveTo(xs(v), y1 - 6); ctx.lineTo(xs(v), y2 + bh + 4); ctx.stroke();
+    ctx.fillText(v, xs(v), y2 + bh + 8);
+  }
+  ctx.fillText('R$ mi', xs(FACE / 2), y2 + bh + 24);
+
+  // títulos das linhas
+  ctx.fillStyle = css('text'); ctx.font = `700 ${fs + 1}px "DM Sans", sans-serif`; ctx.textBaseline = 'middle';
+  if (estreito) {
+    ctx.textAlign = 'left';
+    ctx.fillText('Quem recebe primeiro', x0, y1 - 16); ctx.fillText('Caixa que entrou', x0, y2 - 16);
+  } else {
+    ctx.textAlign = 'right';
+    ctx.fillText('Quem recebe', mL - 12, y1 + bh / 2 - 8); ctx.fillText('primeiro →', mL - 12, y1 + bh / 2 + 10);
+    ctx.fillText('Caixa que', mL - 12, y2 + bh / 2 - 8); ctx.fillText('entrou', mL - 12, y2 + bh / 2 + 10);
+  }
+
+  // linha 1: sênior de 0 a "devido", subordinada de "devido" a 110
+  ctx.fillStyle = css('senior'); ctx.fillRect(xs(0), y1, xs(r.pagoS) - xs(0), bh);
+  if (!integral) {
+    ctx.fillStyle = css('mau-bg'); ctx.fillRect(xs(r.pagoS), y1, xs(r.devido) - xs(r.pagoS), bh);
+    ctx.strokeStyle = css('senior'); ctx.lineWidth = 1.5; ctx.strokeRect(xs(r.pagoS), y1, xs(r.devido) - xs(r.pagoS), bh);
+  }
+  ctx.fillStyle = css('acento'); ctx.fillRect(xs(r.devido), y1, xs(r.devido + r.pagoJ) - xs(r.devido), bh);
+  if (r.devido + r.pagoJ < FACE) {
+    ctx.fillStyle = css('mau-bg'); ctx.fillRect(xs(r.devido + r.pagoJ), y1, xs(FACE) - xs(r.devido + r.pagoJ), bh);
+    ctx.strokeStyle = css('acento'); ctx.lineWidth = 1.5; ctx.strokeRect(xs(r.devido), y1, xs(FACE) - xs(r.devido), bh);
+  }
+  ctx.font = `700 ${fs}px "DM Sans", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+  if (xs(r.pagoS) - xs(0) > 70) ctx.fillText(`Sênior ${brl(r.pagoS)}`, (xs(0) + xs(r.pagoS)) / 2, y1 + bh / 2);
+  if (xs(FACE) - xs(r.devido) > 40) rotulo(ctx, 'Subord.', (xs(r.devido) + xs(FACE)) / 2, y1 + bh / 2, css('acento'), `700 ${fs}px "DM Sans", sans-serif`);
+
+  // linha 2: caixa recebido (verde) e calote (vermelho, cresce da direita)
+  ctx.fillStyle = css('ok'); ctx.fillRect(xs(0), y2, xs(r.rec) - xs(0), bh);
+  ctx.fillStyle = css('mau'); ctx.fillRect(xs(r.rec), y2, xs(FACE) - xs(r.rec), bh);
+  ctx.fillStyle = '#fff'; ctx.font = `700 ${fs}px "DM Sans", sans-serif`;
+  if (xs(r.rec) - xs(0) > 90) ctx.fillText(`Pago ${brl(r.rec)}`, (xs(0) + xs(r.rec)) / 2, y2 + bh / 2);
+  if (xs(FACE) - xs(r.rec) > 46) ctx.fillText(estreito ? 'Calote' : `Calote ${brl(r.perda)}`, (xs(r.rec) + xs(FACE)) / 2, y2 + bh / 2);
+
+  // linha vertical: até onde o caixa alcança
+  ctx.strokeStyle = css('text'); ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(xs(r.rec), y1 - 4); ctx.lineTo(xs(r.rec), y2 + bh + 2); ctx.stroke(); ctx.setLineDash([]);
+  // marca de onde termina a sênior
+  ctx.fillStyle = css('senior'); ctx.beginPath();
+  ctx.moveTo(xs(r.devido), y1 + bh + 2); ctx.lineTo(xs(r.devido) - 6, y1 + bh + 12); ctx.lineTo(xs(r.devido) + 6, y1 + bh + 12); ctx.fill();
+  ctx.font = `600 ${fs}px "JetBrains Mono", monospace`;
+  const tDev = `sênior devido: ${num(r.devido)}`, meia = ctx.measureText(tDev).width / 2 + 4;
+  rotulo(ctx, tDev, Math.min(Math.max(xs(r.devido), meia), w - meia), y1 + bh + 24, css('senior'), `600 ${fs}px "JetBrains Mono", monospace`);
+}
+TOC.sim = criarTocador('sim', SIM.map(s => s.nome), desenharSim);
+
+/* =====================================================
+   ABA 3 — FIDC × empréstimo bancário (automática)
+   ===================================================== */
+const BANCO = 0.30, SENIOR = 0.17, FIXO = 2;   // taxas a.a.; custo fixo do FIDC em R$ mi/ano
+const VMIN = 5, VMAX = 200;                    // eixo de volume (R$ mi)
+const custoFIDC = V => SENIOR + FIXO / V;      // custo efetivo anual do FIDC, em % do volume
+const VEQ = FIXO / (BANCO - SENIOR);           // volume de equilíbrio
+const COMP = [
+  { nome: '1 · Empréstimo bancário' },
+  { nome: '2 · Custo do FIDC' },
+  { nome: '3 · Ponto de equilíbrio' },
+  { nome: '4 · Ganho de escala' },
+];
+// volume "em foco" em cada passo (o ponto que anda nas curvas)
+function volumeFoco(P) {
+  const u = suave(P.t / 2);
+  if (P.passo <= 1) return 10;
+  if (P.passo === 2) return lerp(10, VEQ, u);
+  return lerp(VEQ, VMAX, u);
+}
+
+function desenharComp(P) {
+  const cv = document.getElementById('cvComp');
+  const estreito = cv.parentElement.clientWidth < 560;
+  const { ctx, w, h } = prepCanvas(cv, estreito ? 320 : 360);
+  ctx.clearRect(0, 0, w, h);
+  const mL = estreito ? 42 : 56, mR = 16, mT = 20, mB = 44;
+  const YMAX = 0.60;
+  const xs = v => mL + (w - mL - mR) * (v - VMIN) / (VMAX - VMIN);
+  const ys = c => mT + (h - mT - mB) * (1 - c / YMAX);
+  const fs = estreito ? 10.5 : 12, mono = `${fs}px "JetBrains Mono", monospace`;
+
+  // grade e eixos
+  ctx.strokeStyle = css('grade'); ctx.lineWidth = 1; ctx.fillStyle = css('text-dim'); ctx.font = mono;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let c = 0; c <= YMAX + 1e-9; c += 0.10) {
+    ctx.beginPath(); ctx.moveTo(mL, ys(c)); ctx.lineTo(w - mR, ys(c)); ctx.stroke();
+    ctx.fillText(pct(c, 0), mL - 6, ys(c));
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let v = 25; v <= VMAX; v += (estreito ? 50 : 25)) {
+    ctx.beginPath(); ctx.moveTo(xs(v), mT); ctx.lineTo(xs(v), h - mB); ctx.stroke();
+    ctx.fillText(v, xs(v), h - mB + 6);
+  }
+  ctx.fillText('volume financiado (R$ mi)', (mL + w - mR) / 2, h - mB + 22);
+  ctx.save(); ctx.translate(12, (mT + h - mB) / 2); ctx.rotate(-Math.PI / 2);
+  ctx.textBaseline = 'middle'; ctx.fillText('custo a.a.', 0, 0); ctx.restore();
+
+  // área de economia (passo 4), desenhada antes das linhas e rótulos de economia entre as curvas (à direita do equilíbrio)
+  const V = volumeFoco(P);
+  if (P.passo === 3 && V > VEQ) {
+    ctx.fillStyle = css('ok-bg'); ctx.beginPath(); ctx.moveTo(xs(VEQ), ys(BANCO));
+    for (let v = VEQ; v <= V; v += 0.5) ctx.lineTo(xs(v), ys(custoFIDC(v)));
+    ctx.lineTo(xs(V), ys(BANCO)); ctx.closePath(); ctx.fill();
+  }
+
+  // 1) linha do banco (desenhada da esquerda para a direita no passo 1)
+  const pBanco = P.passo === 0 ? suave(P.t / 1.5) : 1;
+  ctx.strokeStyle = css('mau'); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(xs(VMIN), ys(BANCO)); ctx.lineTo(xs(lerp(VMIN, VMAX, pBanco)), ys(BANCO)); ctx.stroke();
+  if (pBanco > 0.6) rotulo(ctx, 'Empréstimo bancário: 30% a.a.', w - mR - 4, ys(BANCO) - 14, css('mau'), `700 ${fs + 1}px "DM Sans", sans-serif`, 'right');
+
+  // 2) curva do FIDC (aparece no passo 2)
+  if (P.passo >= 1) {
+    const pF = P.passo === 1 ? suave(P.t / 1.8) : 1;
+    const vFim = lerp(VMIN, VMAX, pF);
+    ctx.strokeStyle = css('acento'); ctx.lineWidth = 3; ctx.beginPath();
+    for (let v = VMIN; v <= vFim; v += 0.5) {
+      const y = ys(Math.min(custoFIDC(v), YMAX));
+      v === VMIN ? ctx.moveTo(xs(v), y) : ctx.lineTo(xs(v), y);
+    }
+    ctx.stroke();
+    // taxa da sênior: piso da curva
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = css('acento'); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(xs(VMIN), ys(SENIOR)); ctx.lineTo(xs(vFim), ys(SENIOR)); ctx.stroke(); ctx.setLineDash([]);
+    if (pF > 0.6) {
+      rotulo(ctx, 'FIDC: 17% + custos fixos ÷ volume', w - mR - 4, ys(custoFIDC(VMAX)) - 14, css('acento'), `700 ${fs + 1}px "DM Sans", sans-serif`, 'right');
+      rotulo(ctx, 'piso: cota sênior 17%', w - mR - 4, ys(SENIOR) + 14, css('acento'), mono, 'right');
+    }
+  }
+
+  // 3) ponto de equilíbrio
+  if (P.passo >= 2) {
+    const a = P.passo === 2 ? suave((P.t - 1.5) / 0.6) : 1;
+    if (a > 0) {
+      ctx.globalAlpha = a; ctx.setLineDash([4, 4]); ctx.strokeStyle = css('text'); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(xs(VEQ), ys(BANCO)); ctx.lineTo(xs(VEQ), h - mB); ctx.stroke(); ctx.setLineDash([]);
+      rotulo(ctx, `equilíbrio ≈ ${brl(VEQ)}`, xs(VEQ) + 8, h - mB - 14, css('text'), `700 ${fs}px "JetBrains Mono", monospace`, 'left');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // ponto em foco sobre as duas curvas
+  const pontos = [[BANCO, 'mau']];
+  if (P.passo >= 1) pontos.push([Math.min(custoFIDC(V), YMAX), 'acento']);
+  pontos.forEach(([c, cor]) => {
+    ctx.beginPath(); ctx.arc(xs(V), ys(c), 7, 0, 7); ctx.fillStyle = css(cor); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  });
+
+  // números do volume em foco
+  const cB = BANCO * V, cF = custoFIDC(V) * V, eco = cB - cF;
+  document.getElementById('cV').textContent = brl(V);
+  document.getElementById('cB').textContent = brl(cB);
+  document.getElementById('cBr').textContent = `banco por ano (${pct(BANCO)})`;
+  document.getElementById('cF').textContent = P.passo >= 1 ? brl(cF) : '—';
+  document.getElementById('cFr').textContent = P.passo >= 1 ? `FIDC por ano (${pct(custoFIDC(V))})` : 'FIDC por ano';
+  const cE = document.getElementById('cE');
+  cE.textContent = P.passo >= 1 ? (eco >= 0 ? '' : '−') + brl(Math.abs(eco)) : '—';
+  cE.style.color = P.passo >= 1 ? css(eco >= 0.05 ? 'ok' : eco <= -0.05 ? 'mau' : 'text') : css('text');
+  document.getElementById('cEr').textContent = P.passo >= 1 ? (eco >= 0 ? 'economia com o FIDC por ano' : 'FIDC sai mais caro por ano') : 'economia com o FIDC';
+}
+TOC.comp = criarTocador('comp', COMP.map(c => c.nome), desenharComp);
+
+/* ---------- início ---------- */
+window.addEventListener('resize', () => TOC[abaAtual].desenhar());
+Object.values(TOC).forEach(p => p.ir(0));
+TOC.fluxo.desenhar();
+document.fonts && document.fonts.ready.then(() => TOC[abaAtual].desenhar());
+</script>
+</body>
+</html>

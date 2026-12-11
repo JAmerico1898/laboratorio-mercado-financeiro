@@ -6,4 +6,5 @@ export const NAV_LINKS = [
   { label: "BaaS e Tokenização", href: "/modulo/9" },
   { label: "Regulação Bancária", href: "/modulo/8" },
   { label: "Gestão de Crédito", href: "/modulo/10" },
+  { label: "Animações", href: "/animacoes" },
 ];
